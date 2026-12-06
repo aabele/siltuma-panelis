@@ -243,7 +243,7 @@ function zimet() {
   lapa.append(el("div", { class: "stundas", "aria-hidden": "true" }, [...Array(24)].map((_, h) => el("span", {}, h % 3 === 0 ? String(h).padStart(2, "0") : ""))));
   const n = posmi(stundas);
   lapa.append(el("div", { class: "zem-dienas" },
-    el("span", {}, DIENAS[st.diena] + (st.birza[0] && (st.diena === sakums.sodien || st.diena === (sakums.sodien + 1) % 7) ? ". Birža šo dienu pārraksta pēc cenām." : "")),
+    el("span", {}, DIENAS[st.diena] + (st.birza[0] && st.diena >= 5 ? ". Brīvdiena: birža to tur visu dienu paaugstinātu." : st.birza[0] && (st.diena === sakums.sodien || st.diena === (sakums.sodien + 1) % 7) ? ". Birža šo dienu pārraksta pēc cenām." : "")),
     el("span", { class: n >= MAX_POSMI && st.atteikts ? "par-daudz" : "" }, "posmi " + n + " no " + MAX_POSMI),
   ));
   if (st.atteikts) {
@@ -261,7 +261,7 @@ function zimet() {
   // --- birža ---
   lapa.append(el("h2", {}, "Biržas cenas"));
   lapa.append(el("div", { class: "sledzis" },
-    el("p", {}, "Māja seko biržas cenām", el("small", {}, "Dārgajās stundās grīdas un siltais ūdens par 2 °C zemāk. Katru dienu pārraksta nākamās dienas grafiku.")),
+    el("p", {}, "Māja seko biržas cenām", el("small", {}, "Darbdienās: dārgajās stundās grīdas un siltais ūdens par 2 °C zemāk, grafiku katru dienu pārraksta nākamajai dienai. Sestdienā un svētdienā visu dienu paaugstināts.")),
     el("button", { role: "switch", "aria-checked": st.birza[0] === 1, "aria-label": "Sekot biržas cenām", onclick: () => { st.birza[0] = st.birza[0] ? 0 : 1; vibret(); zimet(); } }),
   ));
   const soli = [
