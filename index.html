@@ -162,6 +162,7 @@ const st = {
   birza: sakums.birza.slice(),
   diena: sakums.sodien,
   ota: 0,
+  atteikts: false,   // pēdējais vilciens netika pieņemts, jo dienā sanāktu vairāk par 7 posmiem
 };
 
 const el = (tags, ipasibas = {}, ...berni) => {
@@ -222,9 +223,9 @@ function zimet() {
   // --- grafiks ---
   lapa.append(el("h2", {}, "Apkures grafiks"));
   lapa.append(el("div", { class: "dienas", role: "group", "aria-label": "Nedēļas diena" }, ISI.map((isi, d) =>
-    el("button", { "aria-pressed": d === st.diena, "aria-label": DIENAS[d], class: (d === sakums.sodien ? "sodien " : "") + (dienaMainita(d) ? "mainita" : ""), onclick: () => { st.diena = d; vibret(); zimet(); } }, isi))));
+    el("button", { "aria-pressed": d === st.diena, "aria-label": DIENAS[d], class: (d === sakums.sodien ? "sodien " : "") + (dienaMainita(d) ? "mainita" : ""), onclick: () => { st.diena = d; st.atteikts = false; vibret(); zimet(); } }, isi))));
   lapa.append(el("div", { class: "otas", role: "group", "aria-label": "Ar ko zīmēt" }, LIMENI.map((nosaukums, l) =>
-    el("button", { "aria-pressed": l === st.ota, onclick: () => { st.ota = l; vibret(); zimet(); } }, el("i", { class: "l" + l }), nosaukums))));
+    el("button", { "aria-pressed": l === st.ota, onclick: () => { st.ota = l; st.atteikts = false; vibret(); zimet(); } }, el("i", { class: "l" + l }), nosaukums))));
 
   const stundas = dienasStundas(st.grafiks, st.diena);
   const cenas = dienasCenas(st.diena);
@@ -243,8 +244,12 @@ function zimet() {
   const n = posmi(stundas);
   lapa.append(el("div", { class: "zem-dienas" },
     el("span", {}, DIENAS[st.diena] + (st.birza[0] && (st.diena === sakums.sodien || st.diena === (sakums.sodien + 1) % 7) ? ". Birža šo dienu pārraksta pēc cenām." : "")),
-    el("span", { class: n > MAX_POSMI ? "par-daudz" : "" }, n > MAX_POSMI ? "posmi " + n + ", sūknis glabā " + MAX_POSMI : "posmi " + n + " no " + MAX_POSMI),
+    el("span", { class: n >= MAX_POSMI && st.atteikts ? "par-daudz" : "" }, "posmi " + n + " no " + MAX_POSMI),
   ));
+  if (st.atteikts) {
+    lapa.append(el("div", { class: "zem-dienas" }, el("span", { class: "par-daudz" },
+      "Sūknis glabā 7 posmus dienā, tāpēc šī stunda netika iezīmēta. Pagarini blakus esošu posmu vai vispirms apvieno citus.")));
+  }
   lapa.append(el("div", { class: "kopet" },
     el("button", { onclick: () => kopet([0, 1, 2, 3, 4]) }, "Šo dienu uz darbdienām"),
     el("button", { onclick: () => kopet([0, 1, 2, 3, 4, 5, 6]) }, "Šo dienu uz visām"),
@@ -299,11 +304,20 @@ function zimesana(diena) {
     if (!kol || !diena.contains(kol)) return;
     const h = Number(kol.dataset.h), i = st.diena * 24 + h;
     if (st.grafiks[i] === st.ota) return;
+    // Sūknis glabā 7 posmus dienā: stundu, kas radītu astoto, neiezīmē vispār.
+    const jauna = dienasStundas(st.grafiks, st.diena);
+    jauna[h] = st.ota;
+    if (posmi(jauna) > MAX_POSMI) {
+      if (!st.atteikts) { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("error"); } catch (e) {} }
+      st.atteikts = true;
+      return;
+    }
+    st.atteikts = false;
     st.grafiks[i] = st.ota;
     kol.className = kol.className.replace(/\bl\d\b/, "l" + st.ota);
     vibret();
   };
-  diena.addEventListener("pointerdown", (e) => { zime = true; diena.setPointerCapture(e.pointerId); krasot(e.clientX, e.clientY); e.preventDefault(); });
+  diena.addEventListener("pointerdown", (e) => { zime = true; st.atteikts = false; diena.setPointerCapture(e.pointerId); krasot(e.clientX, e.clientY); e.preventDefault(); });
   diena.addEventListener("pointermove", (e) => { if (zime) krasot(e.clientX, e.clientY); });
   const beigt = () => { if (zime) { zime = false; zimet(); } };
   diena.addEventListener("pointerup", beigt);
