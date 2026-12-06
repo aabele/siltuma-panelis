@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Siltumsūkņa panelis</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Krāsas: fons un teksts nāk no Telegram tēmas (gaišā vai tumšā), siltuma līmeņiem ir savas. */
+  :root {
+    --fons: var(--tg-theme-bg-color, #ffffff);
+    --fons2: var(--tg-theme-secondary-bg-color, #f0f2f5);
+    --teksts: var(--tg-theme-text-color, #1b1f24);
+    --kluss: var(--tg-theme-hint-color, #7b848f);
+    --auksts: #2f6fbf;   /* pazemināts */
+    --norma: #9aa3ad;    /* normāls */
+    --karsts: #f29e0b;   /* paaugstināts */
+    --labi: #1f9d6b;
+    --slikti: #d4372c;
+    --linija: color-mix(in srgb, var(--teksts) 14%, transparent);
+    --skaitli: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fons); color: var(--teksts); }
+  body {
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 14px 14px calc(96px + env(safe-area-inset-bottom));
+    max-width: 560px; margin-inline: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h2 { font: 600 13px/1.2 system-ui, sans-serif; color: var(--kluss); margin: 26px 0 10px; letter-spacing: .01em; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--karsts); outline-offset: 2px; }
+
+  /* --- mērījumi: četri skaitļi vienā rindā kā uz mērinstrumenta plāksnītes --- */
+  .merijumi { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--linija); border-radius: 10px; overflow: hidden; }
+  .merijumi div { padding: 9px 8px 8px; border-right: 1px solid var(--linija); min-width: 0; }
+  .merijumi div:last-child { border-right: 0; }
+  .merijumi b { display: block; font: 600 24px/1 var(--skaitli); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .merijumi span { display: block; font-size: 11.5px; color: var(--kluss); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stavoklis { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--kluss); margin-top: 8px; }
+  .stavoklis .punkts { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--norma); margin-right: 6px; }
+  .stavoklis .strada .punkts { background: var(--labi); }
+  .stavoklis .kluda { color: var(--slikti); font-weight: 600; }
+  .stavoklis .kluda .punkts { background: var(--slikti); }
+
+  /* --- temperatūras --- */
+  .temp { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; padding: 12px 0 14px; border-bottom: 1px solid var(--linija); }
+  .temp .nosaukums { font-weight: 600; }
+  .temp .bija { font-size: 12.5px; color: var(--kluss); min-height: 18px; }
+  .temp .vertiba { grid-row: 1 / span 2; grid-column: 2; font: 600 44px/0.95 var(--skaitli); font-variant-numeric: tabular-nums; text-align: right; }
+  .temp .vertiba small { font-size: 20px; font-weight: 500; color: var(--kluss); margin-left: 2px; }
+  .temp.mainits .vertiba { color: var(--karsts); }
+  .slidnis { grid-column: 1 / -1; display: grid; grid-template-columns: 40px 1fr 40px; gap: 10px; align-items: center; margin-top: 8px; }
+  .slidnis button { height: 40px; border: 1px solid var(--linija); border-radius: 10px; background: var(--fons2); font: 600 20px/1 var(--skaitli); cursor: pointer; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--auksts), var(--norma) 45%, var(--karsts)); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--auksts), var(--norma) 45%, var(--karsts)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--fons); border: 3px solid var(--teksts); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--fons); border: 3px solid var(--teksts); }
+
+  /* --- grafiks: dienas stabiņi, augstums ir cena, krāsa ir līmenis --- */
+  .dienas { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dienas button { padding: 8px 0 7px; border: 1px solid var(--linija); border-radius: 9px; background: transparent; font-weight: 600; cursor: pointer; position: relative; }
+  .dienas button[aria-pressed=true] { background: var(--teksts); color: var(--fons); border-color: var(--teksts); }
+  .dienas button.sodien::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+  .dienas button.mainita { box-shadow: inset 0 -3px 0 var(--karsts); }
+
+  .otas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 10px; }
+  .otas button { display: flex; align-items: center; gap: 7px; padding: 9px 9px; border: 1px solid var(--linija); border-radius: 9px; background: transparent; cursor: pointer; font-size: 13px; text-align: left; }
+  .otas button i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+  .otas button[aria-pressed=true] { border-color: var(--teksts); box-shadow: inset 0 0 0 1px var(--teksts); font-weight: 600; }
+
+  .diena { position: relative; height: 190px; display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; touch-action: none; user-select: none; -webkit-user-select: none; padding-top: 18px; border-bottom: 1px solid var(--linija); }
+  .diena .st { position: relative; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+  .diena .st u { display: block; width: 100%; border-radius: 3px 3px 0 0; text-decoration: none; transition: background-color .12s; }
+  .diena .st.tagad::before { content: ""; position: absolute; inset: -18px -1px 0; border: 1px dashed var(--kluss); border-bottom: 0; border-radius: 4px 4px 0 0; pointer-events: none; }
+  .l0 u, .l0 { background: var(--auksts); } .l1 u, .l1 { background: var(--norma); } .l2 u, .l2 { background: var(--karsts); }
+  .diena .st.l0, .diena .st.l1, .diena .st.l2 { background: transparent; }
+  .cenu-asis { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; font-size: 11px; color: var(--kluss); pointer-events: none; }
+  .stundas { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; font: 500 11px/1 var(--skaitli); color: var(--kluss); margin-top: 5px; }
+  .stundas span { text-align: left; }
+  .zem-dienas { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--kluss); min-height: 20px; }
+  .zem-dienas .par-daudz { color: var(--slikti); font-weight: 600; }
+  .kopet { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .kopet button { padding: 10px 8px; border: 1px solid var(--linija); border-radius: 9px; background: var(--fons2); cursor: pointer; font-size: 13.5px; }
+
+  /* nedēļa vienā skatā */
+  .nedela { margin-top: 16px; display: grid; gap: 3px; }
+  .nedela button { display: grid; grid-template-columns: 26px repeat(24, 1fr); gap: 1px; align-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; height: 16px; }
+  .nedela button b { font: 600 11.5px/1 var(--skaitli); color: var(--kluss); text-align: left; }
+  .nedela button[aria-pressed=true] b { color: var(--teksts); }
+  .nedela button i { height: 100%; }
+  .nedela button[aria-pressed=true] i { height: 100%; box-shadow: 0 -2px 0 var(--teksts), 0 2px 0 var(--teksts); }
+
+  /* --- birža --- */
+  .sledzis { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0 12px; }
+  .sledzis p { margin: 0; }
+  .sledzis small { display: block; color: var(--kluss); font-size: 12.5px; margin-top: 2px; }
+  .sledzis button { flex: none; width: 56px; height: 32px; border-radius: 16px; border: 0; background: var(--norma); position: relative; cursor: pointer; transition: background-color .15s; }
+  .sledzis button::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sledzis button[aria-checked=true] { background: var(--labi); }
+  .sledzis button[aria-checked=true]::after { transform: translateX(24px); }
+  .solis { display: grid; grid-template-columns: 1fr 40px 62px 40px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linija); }
+  .solis span small { display: block; color: var(--kluss); font-size: 12px; }
+  .solis button { height: 38px; border: 1px solid var(--linija); border-radius: 9px; background: var(--fons2); font: 600 19px/1 var(--skaitli); cursor: pointer; }
+  .solis output { font: 600 22px/1 var(--skaitli); font-variant-numeric: tabular-nums; text-align: center; }
+  .avots { font-size: 12px; color: var(--kluss); margin-top: 12px; }
+  .avots a { color: inherit; }
+
+  /* --- saglabāšana --- */
+  .josla { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--fons) 92%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--linija); }
+  .josla .iekss { max-width: 532px; margin-inline: auto; display: grid; gap: 8px; }
+  .josla p { margin: 0; font-size: 12.5px; color: var(--kluss); }
+  .josla button { padding: 13px; border: 0; border-radius: 11px; background: var(--tg-theme-button-color, var(--teksts)); color: var(--tg-theme-button-text-color, var(--fons)); font-weight: 600; font-size: 16px; cursor: pointer; }
+  .josla button:disabled { opacity: .4; cursor: default; }
+  .tukss { padding: 40px 6px; text-align: center; color: var(--kluss); }
+  .tukss b { display: block; color: var(--teksts); font-size: 18px; margin-bottom: 8px; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: var(--fons2); padding: 10px; border-radius: 8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="lapa"></main>
+<div class="josla" id="josla" hidden>
+  <div class="iekss">
+    <p id="kopsavilkums"></p>
+    <button id="saglabat" disabled>Saglabāt izmaiņas</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp;
+const DIENAS = ["Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena", "Svētdiena"];
+const ISI = ["P", "O", "T", "C", "Pk", "S", "Sv"];
+const LIMENI = ["pazemināts", "normāls", "paaugstināts"];
+const MAX_POSMI = 7;
+
+const q = new URLSearchParams(location.search);
+const skaitli = (atslega) => (q.get(atslega) || "").split(",").filter((x) => x !== "").map(Number);
+const lv = (x, zimes = 1) => x.toFixed(zimes).replace(".", ",").replace("-", "−");
+
+const sakums = {
+  laiks: Number(q.get("t") || 0),
+  sodien: Number(q.get("d") || 0),
+  mer: skaitli("s"),            // laukā, turpgaita, atgaita, ūdens, kompresors, kļūda
+  gridas: skaitli("g"),         // vērtība, min, max, solis
+  udens: skaitli("u"),
+  grafiks: (q.get("p") || "").split("").map(Number),   // 7 x 24 līmeņi
+  birza: skaitli("b"),          // ieslēgta, lētās, dārgās, slieksnis
+  cenas: [skaitli("c0"), skaitli("c1")],                // EUR/MWh šodienai un rītdienai
+};
+const derigs = sakums.grafiks.length === 168 && sakums.gridas.length === 4 && sakums.udens.length === 4 && sakums.birza.length === 4;
+
+// Tas, ko cilvēks maina; sūknī nekas nemainās līdz "Saglabāt".
+const st = {
+  gridas: sakums.gridas[0],
+  udens: sakums.udens[0],
+  grafiks: sakums.grafiks.slice(),
+  birza: sakums.birza.slice(),
+  diena: sakums.sodien,
+  ota: 0,
+};
+
+const el = (tags, ipasibas = {}, ...berni) => {
+  const e = document.createElement(tags);
+  for (const [k, v] of Object.entries(ipasibas)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const b of berni.flat()) e.append(b);
+  return e;
+};
+const dienasStundas = (g, d) => g.slice(d * 24, d * 24 + 24);
+const posmi = (stundas) => stundas.reduce((n, l, i) => n + (i === 0 || l !== stundas[i - 1] ? 1 : 0), 0);
+const dienaMainita = (d) => dienasStundas(st.grafiks, d).join("") !== dienasStundas(sakums.grafiks, d).join("");
+// Cenas ir tikai šodienai un rītdienai; citām dienām stabiņi ir vienāda augstuma.
+const dienasCenas = (d) => (d === sakums.sodien ? sakums.cenas[0] : d === (sakums.sodien + 1) % 7 ? sakums.cenas[1] : []);
+const vibret = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
+
+function zimet() {
+  const lapa = document.getElementById("lapa");
+  lapa.replaceChildren();
+  if (!derigs) {
+    lapa.append(el("div", { class: "tukss" }, el("b", {}, "Panelim nav datu"), "Atver to no čata ar botu: uzraksti /panelis un spied pogu “Atvērt paneli”."));
+    return;
+  }
+  const [lauka, turp, atg, ud, kompresors, kluda] = sakums.mer;
+  const kad = new Date(sakums.laiks * 1000);
+  lapa.append(
+    el("div", { class: "merijumi" },
+      el("div", {}, el("b", {}, lv(lauka) + "°"), el("span", {}, "laukā")),
+      el("div", {}, el("b", {}, lv(turp) + "°"), el("span", {}, "turpgaita")),
+      el("div", {}, el("b", {}, lv(atg) + "°"), el("span", {}, "atgaita")),
+      el("div", {}, el("b", {}, lv(ud) + "°"), el("span", {}, "siltais ūdens")),
+    ),
+    el("div", { class: "stavoklis" },
+      el("span", { class: kluda ? "kluda" : kompresors ? "strada" : "" }, el("i", { class: "punkts" }), kluda ? "Sūknis ziņo par kļūdu" : kompresors ? "Kompresors strādā" : "Kompresors stāv"),
+      el("span", {}, "nolasīts " + kad.toLocaleTimeString("lv-LV", { hour: "2-digit", minute: "2-digit" })),
+    ),
+  );
+
+  // --- temperatūras ---
+  lapa.append(el("h2", {}, "Temperatūras"));
+  for (const [atslega, nosaukums, zimes] of [["gridas", "Grīdas", 1], ["udens", "Siltais ūdens", 0]]) {
+    const [bija, min, max, solis] = sakums[atslega];
+    const uzlikt = (v) => { st[atslega] = Math.min(max, Math.max(min, Math.round(v / solis) * solis)); vibret(); zimet(); };
+    const mainits = st[atslega] !== bija;
+    lapa.append(el("div", { class: "temp" + (mainits ? " mainits" : "") },
+      el("div", { class: "nosaukums" }, nosaukums),
+      el("div", { class: "vertiba" }, lv(st[atslega], zimes), el("small", {}, "°C")),
+      el("div", { class: "bija" }, mainits ? "sūknī tagad " + lv(bija, zimes) + " °C" : ""),
+      el("div", { class: "slidnis" },
+        el("button", { "aria-label": nosaukums + ": mazāk", onclick: () => uzlikt(st[atslega] - solis) }, "−"),
+        el("input", { type: "range", min, max, step: solis, value: st[atslega], "aria-label": nosaukums, oninput: (e) => { st[atslega] = Number(e.target.value); zimetTemp(e.target, atslega, zimes); }, onchange: () => zimet() }),
+        el("button", { "aria-label": nosaukums + ": vairāk", onclick: () => uzlikt(st[atslega] + solis) }, "+"),
+      ),
+    ));
+  }
+
+  // --- grafiks ---
+  lapa.append(el("h2", {}, "Apkures grafiks"));
+  lapa.append(el("div", { class: "dienas", role: "group", "aria-label": "Nedēļas diena" }, ISI.map((isi, d) =>
+    el("button", { "aria-pressed": d === st.diena, "aria-label": DIENAS[d], class: (d === sakums.sodien ? "sodien " : "") + (dienaMainita(d) ? "mainita" : ""), onclick: () => { st.diena = d; vibret(); zimet(); } }, isi))));
+  lapa.append(el("div", { class: "otas", role: "group", "aria-label": "Ar ko zīmēt" }, LIMENI.map((nosaukums, l) =>
+    el("button", { "aria-pressed": l === st.ota, onclick: () => { st.ota = l; vibret(); zimet(); } }, el("i", { class: "l" + l }), nosaukums))));
+
+  const stundas = dienasStundas(st.grafiks, st.diena);
+  const cenas = dienasCenas(st.diena);
+  const irCenas = cenas.length === 24;
+  const maxCena = irCenas ? Math.max(...cenas, 1) : 1, minCena = irCenas ? Math.min(...cenas) : 0;
+  const tagadStunda = st.diena === sakums.sodien ? new Date(sakums.laiks * 1000).getHours() : -1;
+  const diena = el("div", { class: "diena", id: "diena", "aria-label": DIENAS[st.diena] + ": velc pār stundām, lai iezīmētu līmeni" },
+    irCenas ? el("div", { class: "cenu-asis" }, el("span", {}, "cena " + lv(minCena / 10) + " līdz " + lv(maxCena / 10) + " centi/kWh"), el("span", {}, "bez PVN")) : el("div", { class: "cenu-asis" }, el("span", {}, "šai dienai cenu vēl nav")),
+    stundas.map((l, h) => {
+      const augstums = irCenas ? 22 + 78 * (cenas[h] - Math.min(0, minCena)) / (maxCena - Math.min(0, minCena) || 1) : 62;
+      return el("div", { class: "st l" + l + (h === tagadStunda ? " tagad" : ""), "data-h": h, title: String(h).padStart(2, "0") + ":00 " + LIMENI[l] + (irCenas ? ", " + lv(cenas[h] / 10) + " centi" : "") }, el("u", { style: "height:" + augstums.toFixed(1) + "%" }));
+    }),
+  );
+  lapa.append(diena);
+  lapa.append(el("div", { class: "stundas", "aria-hidden": "true" }, [...Array(24)].map((_, h) => el("span", {}, h % 3 === 0 ? String(h).padStart(2, "0") : ""))));
+  const n = posmi(stundas);
+  lapa.append(el("div", { class: "zem-dienas" },
+    el("span", {}, DIENAS[st.diena] + (st.birza[0] && (st.diena === sakums.sodien || st.diena === (sakums.sodien + 1) % 7) ? ". Birža šo dienu pārraksta pēc cenām." : "")),
+    el("span", { class: n > MAX_POSMI ? "par-daudz" : "" }, n > MAX_POSMI ? "posmi " + n + ", sūknis glabā " + MAX_POSMI : "posmi " + n + " no " + MAX_POSMI),
+  ));
+  lapa.append(el("div", { class: "kopet" },
+    el("button", { onclick: () => kopet([0, 1, 2, 3, 4]) }, "Šo dienu uz darbdienām"),
+    el("button", { onclick: () => kopet([0, 1, 2, 3, 4, 5, 6]) }, "Šo dienu uz visām"),
+  ));
+  lapa.append(el("div", { class: "nedela", role: "group", "aria-label": "Visa nedēļa" }, ISI.map((isi, d) =>
+    el("button", { "aria-pressed": d === st.diena, "aria-label": DIENAS[d], onclick: () => { st.diena = d; zimet(); } }, el("b", {}, isi), dienasStundas(st.grafiks, d).map((l) => el("i", { class: "l" + l }))))));
+  zimesana(diena);
+
+  // --- birža ---
+  lapa.append(el("h2", {}, "Biržas cenas"));
+  lapa.append(el("div", { class: "sledzis" },
+    el("p", {}, "Māja seko biržas cenām", el("small", {}, "Dārgajās stundās grīdas un siltais ūdens par 2 °C zemāk. Katru dienu pārraksta nākamās dienas grafiku.")),
+    el("button", { role: "switch", "aria-checked": st.birza[0] === 1, "aria-label": "Sekot biržas cenām", onclick: () => { st.birza[0] = st.birza[0] ? 0 : 1; vibret(); zimet(); } }),
+  ));
+  const soli = [
+    [1, "Lētās stundas dienā", "sildīt vairāk", 0, 24 - st.birza[2], (v) => v + " h"],
+    [2, "Dārgās stundas dienā", "sildīt mazāk", 0, 24 - st.birza[1], (v) => v + " h"],
+    [3, "Nogriezt, ja cena ir vismaz", "centi par kWh; 0 nozīmē izslēgts", 0, 100, (v) => (v ? v + " c" : "izsl.")],
+  ];
+  for (const [i, nosaukums, paskaidrojums, min, max, formats] of soli) {
+    const mainit = (par) => { st.birza[i] = Math.min(max, Math.max(min, st.birza[i] + par)); vibret(); zimet(); };
+    lapa.append(el("div", { class: "solis" },
+      el("span", {}, nosaukums, el("small", {}, paskaidrojums)),
+      el("button", { "aria-label": nosaukums + ": mazāk", onclick: () => mainit(-1) }, "−"),
+      el("output", {}, formats(st.birza[i])),
+      el("button", { "aria-label": nosaukums + ": vairāk", onclick: () => mainit(1) }, "+"),
+    ));
+  }
+  lapa.append(el("p", { class: "avots" }, "Cenu avots: Nord Pool birža, Latvijas zona, ", el("a", { href: "https://dashboard.elering.ee/en/nps/price", target: "_blank", rel: "noopener" }, "Elering dati"), "."));
+  josla();
+}
+
+// Slīdņa vilkšanas laikā pārzīmē tikai skaitli, lai slīdnis nezaudē pirkstu.
+function zimetTemp(ievade, atslega, zimes) {
+  const kaste = ievade.closest(".temp");
+  kaste.querySelector(".vertiba").firstChild.textContent = lv(st[atslega], zimes);
+  josla();
+}
+
+function kopet(dienas) {
+  const avots = dienasStundas(st.grafiks, st.diena);
+  for (const d of dienas) for (let h = 0; h < 24; h++) st.grafiks[d * 24 + h] = avots[h];
+  vibret(); zimet();
+}
+
+// Zīmēšana: pieskaries vai velc pār stundām ar izvēlēto līmeni.
+function zimesana(diena) {
+  let zime = false;
+  const krasot = (x, y) => {
+    const e = document.elementFromPoint(x, y);
+    const kol = e && e.closest(".st");
+    if (!kol || !diena.contains(kol)) return;
+    const h = Number(kol.dataset.h), i = st.diena * 24 + h;
+    if (st.grafiks[i] === st.ota) return;
+    st.grafiks[i] = st.ota;
+    kol.className = kol.className.replace(/\bl\d\b/, "l" + st.ota);
+    vibret();
+  };
+  diena.addEventListener("pointerdown", (e) => { zime = true; diena.setPointerCapture(e.pointerId); krasot(e.clientX, e.clientY); e.preventDefault(); });
+  diena.addEventListener("pointermove", (e) => { if (zime) krasot(e.clientX, e.clientY); });
+  const beigt = () => { if (zime) { zime = false; zimet(); } };
+  diena.addEventListener("pointerup", beigt);
+  diena.addEventListener("pointercancel", beigt);
+}
+
+// Kas ir mainīts: teksts cilvēkam un dati botam.
+function izmainas() {
+  const teksti = [], dati = [];
+  if (st.gridas !== sakums.gridas[0]) { teksti.push("grīdas " + lv(st.gridas) + " °C"); dati.push("g=" + st.gridas); }
+  if (st.udens !== sakums.udens[0]) { teksti.push("siltais ūdens " + lv(st.udens, 0) + " °C"); dati.push("u=" + st.udens); }
+  const dienas = [...Array(7).keys()].filter(dienaMainita);
+  for (const d of dienas) dati.push("p" + d + "=" + dienasStundas(st.grafiks, d).join(""));
+  if (dienas.length) teksti.push("grafiks " + dienas.map((d) => ISI[d]).join(", "));
+  if (st.birza.join() !== sakums.birza.join()) {
+    teksti.push(st.birza[0] !== sakums.birza[0] ? (st.birza[0] ? "birža ieslēgta" : "birža izslēgta") : "biržas iestatījumi");
+    dati.push("b=" + st.birza.join(","));
+  }
+  const parDaudz = dienas.filter((d) => posmi(dienasStundas(st.grafiks, d)) > MAX_POSMI);
+  return { teksti, dati: dati.join("&"), parDaudz };
+}
+
+function josla() {
+  const { teksti, parDaudz } = izmainas();
+  const poga = document.getElementById("saglabat"), kops = document.getElementById("kopsavilkums");
+  document.getElementById("josla").hidden = !derigs;
+  const var_saglabat = teksti.length > 0 && parDaudz.length === 0;
+  kops.textContent = parDaudz.length
+    ? "Par daudz posmu: " + parDaudz.map((d) => DIENAS[d]).join(", ") + ". Sūknis glabā 7 posmus dienā, apvieno kādas stundas."
+    : teksti.length ? "Mainīts: " + teksti.join("; ") + "." : "Nekas nav mainīts. Sūknī viss paliek, kā ir.";
+  poga.disabled = !var_saglabat;
+  poga.textContent = teksti.length ? "Saglabāt sūknī" : "Saglabāt izmaiņas";
+}
+
+function saglabat() {
+  const { dati, teksti, parDaudz } = izmainas();
+  if (!teksti.length || parDaudz.length) return;
+  if (tg && tg.initData !== undefined && typeof tg.sendData === "function" && tg.platform && tg.platform !== "unknown") {
+    tg.sendData(dati);   // izmaiņas aiziet botam caur Telegram, un panelis aizveras
+  } else {
+    // Atvērts ārpus Telegram: nav kam sūtīt, tāpēc tikai parāda, kas tiktu nosūtīts.
+    document.getElementById("kopsavilkums").replaceChildren("Šis panelis nav atvērts no Telegram, tāpēc sūknim nekas netiek sūtīts. Botam aizietu: ", el("pre", {}, dati));
+  }
+}
+
+document.getElementById("saglabat").addEventListener("click", saglabat);
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+zimet();
+</script>
+</body>
+</html>
